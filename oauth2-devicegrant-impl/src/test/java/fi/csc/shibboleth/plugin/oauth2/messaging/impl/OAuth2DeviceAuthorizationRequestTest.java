@@ -114,4 +114,11 @@ public class OAuth2DeviceAuthorizationRequestTest {
         Assert.assertEquals("http://example.com", messageParsed.getEndpointURI().toString());
     }
 
+    @Test(expectedExceptions = ParseException.class)
+    public void testRepeatedParameter() throws ParseException {
+        HTTPRequest req = message.toHTTPRequest();
+        req.setQuery(req.getQuery() + "&scope=other");
+        OAuth2DeviceAuthorizationRequest.parse(req);
+    }
+
 }

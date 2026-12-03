@@ -70,6 +70,13 @@ public final class DeviceEventIds {
     public static final String SLOW_DOWN = "SlowDown";
 
     /**
+     * ID of event returned if the client is unknown.
+     */
+    @Nonnull
+    @NotEmpty
+    public static final String UNKNOWN_CLIENT = "UnknownClient";
+
+    /**
      * Constructor.
      */
     private DeviceEventIds() {

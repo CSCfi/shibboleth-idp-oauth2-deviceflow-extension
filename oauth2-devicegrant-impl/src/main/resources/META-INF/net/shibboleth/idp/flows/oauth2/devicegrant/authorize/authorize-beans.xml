@@ -39,6 +39,9 @@
         scope="prototype"
         p:unregisteredClientPolicyEnforcer="#{getObject('shibboleth.oidc.UnregisteredClientPolicyEnforcer') ?: getObject('shibboleth.oidc.DefaultUnregisteredClientPolicyEnforcer')}"/>
 
+    <bean id="ValidateDeviceGrantType" class="fi.csc.shibboleth.plugin.oauth2.profile.impl.ValidateDeviceGrantType"
+        scope="prototype" />
+
     <bean id="ValidateScope" class="net.shibboleth.idp.plugin.oidc.op.oauth2.profile.impl.ValidateScope" scope="prototype"
         p:allowedScopeLookupStrategy="#{getObject('devicegrant.AllowedScopeStrategy') ?: getObject('shibboleth.oidc.DefaultAllowedScopeStrategy')}">
         <property name="requestedScopeLookupStrategy">
@@ -56,7 +59,7 @@
     <bean id="BuildErrorResponseFromEvent"
         class="net.shibboleth.idp.plugin.oidc.op.profile.impl.BuildTokenErrorResponseFromEvent" scope="prototype"
         p:httpServletResponseSupplier-ref="shibboleth.HttpServletResponseSupplier"
-        p:mappedErrors="#{getObject('devicegrant.authorize.MappedErrors') ?: getObject('shibboleth.oidc.DefaultApiMappedErrors')}">
+        p:mappedErrors="#{getObject('devicegrant.authorize.MappedErrors') ?: getObject('devicegrant.DefaultAuthorizeMappedErrors')}">
         <property name="eventContextLookupStrategy">
             <bean class="net.shibboleth.idp.profile.context.navigate.WebFlowCurrentEventLookupFunction" />
         </property>

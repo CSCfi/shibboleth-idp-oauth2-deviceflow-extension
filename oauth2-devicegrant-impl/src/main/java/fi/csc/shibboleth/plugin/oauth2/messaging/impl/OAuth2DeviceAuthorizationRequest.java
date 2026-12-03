@@ -52,6 +52,11 @@ import com.nimbusds.openid.connect.sdk.claims.ACR;
  */
 public class OAuth2DeviceAuthorizationRequest extends AbstractOptionallyIdentifiedRequest {
 
+    /** Request parameters that must not be repeated. */
+    @Nonnull
+    private static final List<String> PARAMETER_NAMES = List.of("client_id", "scope", "acr_values", "client_secret",
+            "client_assertion", "client_assertion_type");
+
     /** OPTIONAL. The scope of the access request. */
     @Nullable
     private final Scope scope;
@@ -176,6 +181,13 @@ public class OAuth2DeviceAuthorizationRequest extends AbstractOptionallyIdentifi
                     OAuth2Error.INVALID_REQUEST.appendDescription(": " + e.getMessage()));
         }
         final Map<String, List<String>> params = httpRequest.getQueryParameters();
+        for (final String name : PARAMETER_NAMES) {
+            final List<String> values = params.get(name);
+            if (values != null && values.size() > 1) {
+                final String msg = "Parameter " + name + " included more than once";
+                throw new ParseException(msg, OAuth2Error.INVALID_REQUEST.appendDescription(": " + msg));
+            }
+        }
         if (clientAuth instanceof ClientSecretBasic) {
             if (StringUtils.isNotBlank(MultivaluedMapUtils.getFirstValue(params, "client_assertion"))
                     || StringUtils.isNotBlank(MultivaluedMapUtils.getFirstValue(params, "client_assertion_type"))) {

@@ -22,6 +22,19 @@
         <evaluate expression="'proceed'" />
 
         <transition on="proceed" to="CheckInboundInterceptContext" />
+        <!-- ADDED -->
+        <transition on="InvalidProfileConfiguration" to="CheckUnknownClient" />
+    </action-state>
+
+    <!-- ADDED -->
+    <decision-state id="CheckUnknownClient">
+        <if test="opensamlProfileRequestContext.ensureSubcontext(T(net.shibboleth.profile.context.RelyingPartyContext)).isVerified()"
+            then="HandleError" else="UnknownClient" />
+    </decision-state>
+
+    <!-- ADDED -->
+    <action-state id="UnknownClient">
+        <evaluate expression="T(fi.csc.shibboleth.plugin.oauth2.devicegrant.profile.DeviceEventIds).UNKNOWN_CLIENT" />
     </action-state>
 
     <!-- REPLACED the potential flows of oidc/abstract-api. -->
@@ -38,6 +51,7 @@
     <action-state id="ResumeAfterAuthentication">
         <evaluate expression="ValidateClientIDAgainstPolicy" />
         <!-- ADDED -->
+        <evaluate expression="ValidateDeviceGrantType" />
         <evaluate expression="ValidateScope" />
         <evaluate expression="'proceed'" />
 

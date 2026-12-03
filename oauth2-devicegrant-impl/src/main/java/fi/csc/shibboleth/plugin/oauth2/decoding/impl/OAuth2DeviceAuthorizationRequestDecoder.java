@@ -19,11 +19,13 @@ package fi.csc.shibboleth.plugin.oauth2.decoding.impl;
 import java.io.IOException;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import org.opensaml.messaging.decoder.MessageDecodingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.google.common.base.MoreObjects;
 import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import com.nimbusds.oauth2.sdk.http.JakartaServletUtils;
 
@@ -54,10 +56,17 @@ public class OAuth2DeviceAuthorizationRequestDecoder
         }
     }
 
+    /** {@inheritDoc} */
     @Override
-    protected String getMessageToLog(final OAuth2DeviceAuthorizationRequest message) {
-        // TODO Auto-generated method stub
-        return null;
+    @Nullable
+    protected String getMessageToLog(@Nullable final OAuth2DeviceAuthorizationRequest message) {
+        return message == null ? null : MoreObjects.toStringHelper(this).omitNullValues()
+                .add("acrValues", message.getAcrValues())
+                .add("clientAuthentication", RequestUtil.getClientAuthenticationLog(message.getClientAuthentication()))
+                .add("clientId", message.getClientID())
+                .add("endpointURI", getEndpointURI(message))
+                .add("scope", message.getScope())
+                .toString();
     }
 
 }
