@@ -67,12 +67,9 @@ Key points:
 > is not enabled. On OP 4.3, install 1.1 from its release URL. When you update the OP from 4.3 to 4.4,
 > update this plugin to 1.2 after the OP.
 >
-> Only for 1.1: building on 4.3.0 is a trade-off. Version 1.1 works with every 4.3 patch release, so you can
-> install it without first updating the OP. The downside is that its token endpoint does not get
-> the token endpoint fixes of later patch releases. OP 4.3.3 fixes JOIDC-299: for clients accepted by
-> the unregistered client policy, the `redirect_uri` of the token request has to match the one of the
-> authorization request. The token endpoint of version 1.1 does not have this check. If you
-> do not allow unregistered clients, this does not affect you. Version 1.2 has this check.
+> Version 1.1 lacks the JOIDC-299 fix of OP 4.3.3: for unregistered clients, its token endpoint does
+> not check that the `redirect_uri` matches the one of the authorization request. If you do not allow
+> unregistered clients, this does not affect you.
 
 | Plugin | Plugin ID | Module(s) | Depends on | Bug Reporting |
 |---|---|---|---|---|
