@@ -61,6 +61,10 @@ public class DeviceStateObject {
     @Nullable
     private Long lastPoll;
 
+    /** Expiry of the device code, from EPOCH in milliseconds. */
+    @Nullable
+    private Long deviceCodeExpiresAt;
+
     /**
      * Constructor.
      * 
@@ -87,6 +91,23 @@ public class DeviceStateObject {
     public DeviceStateObject(@Nonnull final State state, @Nullable final String accessToken,
             @Nullable final Long expiresAt, @Nullable final String clientId, @Nullable final Long interval,
             @Nullable final Long lastPoll) {
+        this(state, accessToken, expiresAt, clientId, interval, lastPoll, null);
+    }
+
+    /**
+     * Constructor.
+     * 
+     * @param state State of the request, PENDING, APPROVED or DENIED.
+     * @param accessToken Access Token for APPROVED requests.
+     * @param expiresAt Expires At of the Access Token for APPROVED requests. EPOCH in milliseconds.
+     * @param clientId Client ID the device code was issued to.
+     * @param interval Polling interval in milliseconds.
+     * @param lastPoll Time of the last token request. EPOCH in milliseconds.
+     * @param deviceCodeExpiresAt Expiry of the device code. EPOCH in milliseconds.
+     */
+    public DeviceStateObject(@Nonnull final State state, @Nullable final String accessToken,
+            @Nullable final Long expiresAt, @Nullable final String clientId, @Nullable final Long interval,
+            @Nullable final Long lastPoll, @Nullable final Long deviceCodeExpiresAt) {
         if (state == null || accessToken != null && expiresAt == null) {
             throw new IllegalArgumentException(
                     "state must not be null. If access token is not null expires at cannot be null either");
@@ -100,6 +121,7 @@ public class DeviceStateObject {
         this.clientId = clientId;
         this.interval = interval;
         this.lastPoll = lastPoll;
+        this.deviceCodeExpiresAt = deviceCodeExpiresAt;
     }
     // Checkstyle: ParameterNumber ON
 
@@ -180,6 +202,16 @@ public class DeviceStateObject {
     }
 
     /**
+     * Get the expiry of the device code.
+     * 
+     * @return Expiry of the device code, EPOCH in milliseconds.
+     */
+    @Nullable
+    public Long getDeviceCodeExpiresAt() {
+        return deviceCodeExpiresAt;
+    }
+
+    /**
      * Get a copy with a new state, keeping client ID, interval and last poll.
      * 
      * @param newState State of the request.
@@ -190,7 +222,8 @@ public class DeviceStateObject {
     @Nonnull
     public DeviceStateObject withState(@Nonnull final State newState, @Nullable final String newAccessToken,
             @Nullable final Long newExpiresAt) {
-        return new DeviceStateObject(newState, newAccessToken, newExpiresAt, clientId, interval, lastPoll);
+        return new DeviceStateObject(newState, newAccessToken, newExpiresAt, clientId, interval, lastPoll,
+                deviceCodeExpiresAt);
     }
 
     /**
@@ -202,7 +235,8 @@ public class DeviceStateObject {
      */
     @Nonnull
     public DeviceStateObject withPoll(final long newLastPoll, @Nullable final Long newInterval) {
-        return new DeviceStateObject(state, accessToken, expiresAt, clientId, newInterval, newLastPoll);
+        return new DeviceStateObject(state, accessToken, expiresAt, clientId, newInterval, newLastPoll,
+                deviceCodeExpiresAt);
     }
 
     /**
@@ -227,6 +261,9 @@ public class DeviceStateObject {
         if (lastPoll != null) {
             object.put("last_poll", lastPoll);
         }
+        if (deviceCodeExpiresAt != null) {
+            object.put("device_code_expires_at", deviceCodeExpiresAt);
+        }
         return object;
     }
 
@@ -243,7 +280,7 @@ public class DeviceStateObject {
         return new DeviceStateObject(State.valueOf(deviceStateObject.getAsString("state")),
                 deviceStateObject.getAsString("access_token"), getAsLong(deviceStateObject, "expires_in"),
                 deviceStateObject.getAsString("client_id"), getAsLong(deviceStateObject, "interval"),
-                getAsLong(deviceStateObject, "last_poll"));
+                getAsLong(deviceStateObject, "last_poll"), getAsLong(deviceStateObject, "device_code_expires_at"));
     }
 
     /**

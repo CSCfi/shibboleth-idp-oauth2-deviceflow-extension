@@ -20,6 +20,8 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceStateObject.State;
+import net.minidev.json.JSONObject;
+import net.minidev.json.JSONValue;
 
 
 public class DeviceStateObjectTest {
@@ -52,6 +54,17 @@ public class DeviceStateObjectTest {
         Assert.assertEquals(newDeviceStateObject.getLastPoll(), (Long) 2345L);
     }
 
+    @Test
+    public void testDeviceCodeExpiresAtSerialization() {
+        deviceStateObject = new DeviceStateObject(State.PENDING, null, null, "client", 5000L, null, 3456L);
+        DeviceStateObject newDeviceStateObject = DeviceStateObject.fromJSONObject(deviceStateObject.toJSONObject());
+        Assert.assertEquals(newDeviceStateObject.getDeviceCodeExpiresAt(), (Long) 3456L);
+        newDeviceStateObject = newDeviceStateObject.withPoll(2345L, 10000L).withState(State.DENIED, null, null);
+        Assert.assertEquals(newDeviceStateObject.getDeviceCodeExpiresAt(), (Long) 3456L);
+        Assert.assertNull(new DeviceStateObject(State.PENDING, null, null, "client", 5000L, null)
+                .getDeviceCodeExpiresAt());
+    }
+
     @Test(expectedExceptions = IllegalArgumentException.class)
     public void testConstructorNullArgument() {
         new DeviceStateObject(State.APPROVED, null, null);
@@ -63,6 +76,33 @@ public class DeviceStateObjectTest {
         Assert.assertEquals(deviceStateObject.getState(), State.PENDING);
         Assert.assertNull(deviceStateObject.getAccessToken());
         Assert.assertNull(deviceStateObject.getExpiresAt());
+    }
+
+    @Test
+    public void testVersion100PendingRecord() {
+        deviceStateObject = DeviceStateObject.fromJSONObject((JSONObject) JSONValue
+                .parse("{\"state\":\"PENDING\",\"client_id\":\"client\",\"interval\":5000,\"last_poll\":1234}"));
+        Assert.assertEquals(deviceStateObject.getState(), State.PENDING);
+        Assert.assertEquals(deviceStateObject.getClientId(), "client");
+        Assert.assertEquals(deviceStateObject.getInterval(), (Long) 5000L);
+        Assert.assertEquals(deviceStateObject.getLastPoll(), (Long) 1234L);
+        Assert.assertNull(deviceStateObject.getDeviceCodeExpiresAt());
+        final DeviceStateObject denied = deviceStateObject.withPoll(2345L, 5000L).withState(State.DENIED, null, null);
+        Assert.assertNull(denied.getDeviceCodeExpiresAt());
+        Assert.assertFalse(denied.toJSONObject().containsKey("device_code_expires_at"));
+    }
+
+    @Test
+    public void testVersion100ApprovedRecord() {
+        deviceStateObject = DeviceStateObject.fromJSONObject((JSONObject) JSONValue.parse(
+                "{\"state\":\"APPROVED\",\"access_token\":\"grant\",\"expires_in\":1000000,"
+                        + "\"client_id\":\"client\",\"interval\":5000}"));
+        Assert.assertEquals(deviceStateObject.getState(), State.APPROVED);
+        Assert.assertEquals(deviceStateObject.getAccessToken(), "grant");
+        Assert.assertEquals(deviceStateObject.getExpiresAt(), (Long) 1000000L);
+        Assert.assertEquals(deviceStateObject.getClientId(), "client");
+        Assert.assertNull(deviceStateObject.getLastPoll());
+        Assert.assertNull(deviceStateObject.getDeviceCodeExpiresAt());
     }
 
 }

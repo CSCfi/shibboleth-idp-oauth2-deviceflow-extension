@@ -233,8 +233,8 @@ public class ValidateDeviceCodeGrant extends AbstractOIDCTokenResponseAction {
         }
         final DeviceStateObject stateObject = versionedState != null ? versionedState.getSecond() : null;
         if (stateObject == null) {
-            log.debug("{} Device code is unknown or has expired", getLogPrefix());
-            ActionSupport.buildEvent(profileRequestContext, DeviceEventIds.EXPIRED_TOKEN);
+            log.warn("{} Device code is unknown", getLogPrefix());
+            ActionSupport.buildEvent(profileRequestContext, OidcEventIds.INVALID_GRANT);
             return;
         }
         assert rpCtx != null;
@@ -243,6 +243,12 @@ public class ValidateDeviceCodeGrant extends AbstractOIDCTokenResponseAction {
             log.warn("{} Device code issued to client {}, invalid for {}", getLogPrefix(),
                     stateObject.getClientId(), relyingPartyId);
             ActionSupport.buildEvent(profileRequestContext, OidcEventIds.INVALID_GRANT);
+            return;
+        }
+        final Long deviceCodeExpiresAt = stateObject.getDeviceCodeExpiresAt();
+        if (deviceCodeExpiresAt != null && System.currentTimeMillis() >= deviceCodeExpiresAt) {
+            log.debug("{} Device code has expired", getLogPrefix());
+            ActionSupport.buildEvent(profileRequestContext, DeviceEventIds.EXPIRED_TOKEN);
             return;
         }
         if (stateObject.getState() == DeviceStateObject.State.PENDING) {

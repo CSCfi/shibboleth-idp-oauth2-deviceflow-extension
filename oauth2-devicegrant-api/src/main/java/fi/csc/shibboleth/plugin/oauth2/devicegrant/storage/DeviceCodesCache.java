@@ -144,17 +144,18 @@ public class DeviceCodesCache extends AbstractIdentifiableInitializableComponent
      */
     public synchronized boolean storeDeviceCode(@Nonnull final DeviceCodeObject deviceCodeObject,
             @Nonnull final String userCode, final long expiration, @Nullable final Long interval) throws IOException {
+        final long expiresAt = System.currentTimeMillis() + expiration;
         final String deviceCodeKey = adjustKey(userCode);
         if (!storage.create(CONTEXT_DEVICECODE, deviceCodeKey, deviceCodeObject.toJSONObject().toJSONString(),
-                System.currentTimeMillis() + expiration)) {
+                expiresAt)) {
             log.debug("User code collision");
             return false;
         }
         final String deviceStateKey = adjustKey(deviceCodeObject.getDeviceCode());
         final DeviceStateObject deviceStateObject = new DeviceStateObject(DeviceStateObject.State.PENDING, null, null,
-                deviceCodeObject.getClientID().getValue(), interval, null);
+                deviceCodeObject.getClientID().getValue(), interval, null, expiresAt);
         if (!storage.create(CONTEXT_STATE, deviceStateKey, deviceStateObject.toJSONObject().toJSONString(),
-                System.currentTimeMillis() + expiration)) {
+                expiresAt + expiration)) {
             log.debug("Device code collision");
             return false;
         }

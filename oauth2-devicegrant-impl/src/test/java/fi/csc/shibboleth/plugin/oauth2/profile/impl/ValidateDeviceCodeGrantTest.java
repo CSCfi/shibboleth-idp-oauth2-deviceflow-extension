@@ -167,6 +167,12 @@ public class ValidateDeviceCodeGrantTest {
                 deviceCodesCache.getDeviceState("DC123456").withState(state, grant, exp));
     }
 
+    private void storeVersion100State(final String deviceCode, final String json, final long lifetime)
+            throws Exception {
+        storageService.create(DeviceCodesCache.CONTEXT_STATE, deviceCode, json, System.currentTimeMillis() + lifetime);
+        setGrant(new DeviceCodeGrant(new DeviceCode(deviceCode)));
+    }
+
     private OIDCAuthenticationResponseContext getResponseContext() {
         return profileRequestCtx.getOutboundMessageContext().getSubcontext(OIDCAuthenticationResponseContext.class);
     }
@@ -257,7 +263,18 @@ public class ValidateDeviceCodeGrantTest {
     @Test
     public void testUnknownDeviceCode() throws Exception {
         setGrant(new DeviceCodeGrant(new DeviceCode("DC_NOMATCH")));
+        ActionTestingSupport.assertEvent(action.execute(requestCtx), OidcEventIds.INVALID_GRANT);
+    }
+
+    @Test
+    public void testExpiredDeviceCode() throws Exception {
+        deviceCodesCache.storeDeviceCode(new DeviceCodeObject("DC_SHORT", new ClientID("client_id"), null, null),
+                "UC_SHORT", 50, 5000L);
+        setGrant(new DeviceCodeGrant(new DeviceCode("DC_SHORT")));
+        Thread.sleep(60);
         ActionTestingSupport.assertEvent(action.execute(requestCtx), DeviceEventIds.EXPIRED_TOKEN);
+        Assert.assertNotNull(deviceCodesCache.getDeviceState("DC_SHORT"));
+        Assert.assertNull(deviceCodesCache.getDeviceCode("UC_SHORT"));
     }
 
     @Test
@@ -288,6 +305,45 @@ public class ValidateDeviceCodeGrantTest {
     public void testFailNoRpCtx() throws Exception {
         profileRequestCtx.removeSubcontext(RelyingPartyContext.class);
         ActionTestingSupport.assertEvent(action.execute(requestCtx), IdPEventIds.INVALID_RELYING_PARTY_CTX);
+    }
+
+    @Test
+    public void testVersion100Pending() throws Exception {
+        storeVersion100State("DC_V100", "{\"state\":\"PENDING\",\"client_id\":\"client_id\",\"interval\":5000}",
+                100000);
+        ActionTestingSupport.assertEvent(action.execute(requestCtx), DeviceEventIds.AUTHORIZATION_PENDING);
+        final DeviceStateObject polled = deviceCodesCache.getDeviceState("DC_V100");
+        Assert.assertNotNull(polled.getLastPoll());
+        Assert.assertNull(polled.getDeviceCodeExpiresAt());
+    }
+
+    @Test
+    public void testVersion100Expired() throws Exception {
+        storeVersion100State("DC_V100", "{\"state\":\"PENDING\",\"client_id\":\"client_id\",\"interval\":5000}",
+                50);
+        Thread.sleep(60);
+        ActionTestingSupport.assertEvent(action.execute(requestCtx), OidcEventIds.INVALID_GRANT);
+    }
+
+    @Test
+    public void testVersion100Approved() throws Exception {
+        final Instant exp = Instant.now().plusSeconds(100);
+        final AuthorizeCodeClaimsSet claimsSet = new AuthorizeCodeClaimsSet.Builder()
+                .setJWTID(new SecureRandomIdentifierGenerationStrategy())
+                .setClientID(new ClientID("client_id"))
+                .setIssuer("issuer")
+                .setPrincipal("principal")
+                .setSubject("subject")
+                .setIssuedAt(Instant.now())
+                .setExpiresAt(exp)
+                .setAuthenticationTime(Instant.now())
+                .setScope(new Scope("openid"))
+                .build();
+        storeVersion100State("DC_V100", "{\"state\":\"APPROVED\",\"access_token\":\""
+                + claimsSet.serialize(dataSealer) + "\",\"expires_in\":" + exp.toEpochMilli()
+                + ",\"client_id\":\"client_id\",\"interval\":5000}", 100000);
+        ActionTestingSupport.assertProceedEvent(action.execute(requestCtx));
+        Assert.assertEquals(getResponseContext().getAuthorizationGrantClaimsSet().getPrincipal(), "principal");
     }
 
 }

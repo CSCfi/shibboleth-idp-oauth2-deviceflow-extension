@@ -121,6 +121,10 @@ public class DeviceCodesCacheTest {
         Assert.assertEquals(pending.getInterval(), Long.valueOf(5000));
         final Long expiration = storageService.read(DeviceCodesCache.CONTEXT_STATE,
                 deviceCodeObject.getDeviceCode()).getExpiration();
+        final Long userCodeExpiration = storageService.read(DeviceCodesCache.CONTEXT_DEVICECODE, userCode)
+                .getExpiration();
+        Assert.assertEquals(pending.getDeviceCodeExpiresAt(), userCodeExpiration);
+        Assert.assertEquals(expiration, Long.valueOf(userCodeExpiration + 200000));
         DeviceStateObject deviceStateObject = pending.withState(DeviceStateObject.State.APPROVED, "accessToken",
                 171717171L);
         Assert.assertTrue(deviceCodesCache.updateDeviceState(deviceCodeObject.getDeviceCode(), deviceStateObject));
