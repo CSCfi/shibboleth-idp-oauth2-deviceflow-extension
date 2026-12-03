@@ -36,7 +36,8 @@
 
     <bean id="AttachDeviceCodeObject"
         class="fi.csc.shibboleth.plugin.oauth2.profile.impl.AttachDeviceCodeObject" scope="prototype"
-        p:deviceCodesCache-ref="devicegrant.DeviceCodesCache" />
+        p:deviceCodesCache-ref="devicegrant.DeviceCodesCache"
+        p:lockoutManager="#{getObject('%{devicegrant.userCode.LockoutManager:devicegrant.UserCodeLockoutManager}'.trim())}" />
 
     <bean id="ExtractUserCodeFromFormRequest"
         class="fi.csc.shibboleth.plugin.oauth2.profile.impl.ExtractUserCodeFromFormRequest" scope="prototype"
@@ -106,7 +107,14 @@
 
     <bean id="SetTokenDeliveryAttributesToResponseContext"
         class="net.shibboleth.idp.plugin.oidc.op.profile.impl.SetTokenDeliveryAttributesToResponseContext"
-        scope="prototype" p:transcoderRegistry-ref="shibboleth.AttributeRegistryService" />
+        scope="prototype" p:transcoderRegistry-ref="shibboleth.AttributeRegistryService">
+        <property name="encodedAttributesLookupStrategy">
+            <bean class="fi.csc.shibboleth.plugin.oauth2.config.navigate.EncodedAttributesLookupFunction" />
+        </property>
+        <property name="deniedUserInfoAttributesLookupStrategy">
+            <bean class="fi.csc.shibboleth.plugin.oauth2.config.navigate.DeniedUserInfoAttributesLookupFunction" />
+        </property>
+    </bean>
 
     <bean id="SetConsentToResponseContext"
         class="net.shibboleth.idp.plugin.oidc.op.profile.impl.SetConsentToResponseContext" scope="prototype" />

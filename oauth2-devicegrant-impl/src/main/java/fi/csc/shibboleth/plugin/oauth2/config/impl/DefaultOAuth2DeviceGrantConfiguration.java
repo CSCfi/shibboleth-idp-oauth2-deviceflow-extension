@@ -17,6 +17,8 @@
 package fi.csc.shibboleth.plugin.oauth2.config.impl;
 
 import java.time.Duration;
+import java.util.Collection;
+import java.util.Set;
 import java.util.function.Function;
 
 import javax.annotation.Nonnull;
@@ -26,8 +28,11 @@ import org.opensaml.profile.context.ProfileRequestContext;
 
 import fi.csc.shibboleth.plugin.oauth2.config.OAuth2DeviceGrantConfiguration;
 import net.shibboleth.oidc.profile.config.impl.AbstractOIDCSSOConfiguration;
+import net.shibboleth.shared.annotation.constraint.NonnullElements;
 import net.shibboleth.shared.annotation.constraint.NotEmpty;
+import net.shibboleth.shared.annotation.constraint.NotLive;
 import net.shibboleth.shared.annotation.constraint.Positive;
+import net.shibboleth.shared.collection.CollectionSupport;
 import net.shibboleth.shared.logic.Constraint;
 import net.shibboleth.shared.logic.FunctionSupport;
 import net.shibboleth.shared.primitive.StringSupport;
@@ -60,6 +65,12 @@ public class DefaultOAuth2DeviceGrantConfiguration extends AbstractOIDCSSOConfig
     /** Lookup function to supply verification URI. */
     @Nonnull private Function<ProfileRequestContext, String> verificationURILookupStrategy;
 
+    /** Lookup function to supply attribute IDs to embed in authorization code or access token. */
+    @Nonnull private Function<ProfileRequestContext, Set<String>> encodedAttributesLookupStrategy;
+
+    /** Lookup function to supply attribute IDs to omit from UserInfo token. */
+    @Nonnull private Function<ProfileRequestContext, Set<String>> deniedUserInfoAttributesLookupStrategy;
+
     /**
      * Constructor.
      */
@@ -79,6 +90,8 @@ public class DefaultOAuth2DeviceGrantConfiguration extends AbstractOIDCSSOConfig
         userCodeLengthLookupStrategy = FunctionSupport.constant(Integer.valueOf(8));
         pollingIntervalLookupStrategy = FunctionSupport.constant(Duration.ofSeconds(5));
         verificationURILookupStrategy = FunctionSupport.constant(null);
+        encodedAttributesLookupStrategy = FunctionSupport.constant(null);
+        deniedUserInfoAttributesLookupStrategy = FunctionSupport.constant(null);
     }
 
     @Override
@@ -232,4 +245,76 @@ public class DefaultOAuth2DeviceGrantConfiguration extends AbstractOIDCSSOConfig
         verificationURILookupStrategy = Constraint.isNotNull(strategy, "Lookup strategy cannot be null");
     }
 
+    @Override
+    @Nonnull @NonnullElements @NotLive public Set<String> getEncodedAttributes(
+            @Nullable final ProfileRequestContext profileRequestContext) {
+        final Set<String> attributes = encodedAttributesLookupStrategy.apply(profileRequestContext);
+        if (attributes != null) {
+            return CollectionSupport.copyToSet(attributes);
+        }
+        return CollectionSupport.emptySet();
+    }
+
+    /**
+     * Set the set of attribute IDs which should be encoded in encrypted form into the authorization code
+     * and/or access/refresh tokens to enable recovery on the back-channel.
+     *
+     * @param attributes the attribute IDs to encode
+     */
+    public void setEncodedAttributes(@Nullable @NonnullElements final Collection<String> attributes) {
+        if (attributes == null || attributes.isEmpty()) {
+            encodedAttributesLookupStrategy = FunctionSupport.constant(null);
+        } else {
+            encodedAttributesLookupStrategy = FunctionSupport.constant(
+                    Set.copyOf(StringSupport.normalizeStringCollection(attributes)));
+        }
+    }
+
+    /**
+     * Set a lookup strategy for the attribute IDs which should be encoded in encrypted form into the
+     * authorization code and/or access/refresh tokens to enable recovery on the back-channel.
+     *
+     * @param strategy lookup strategy
+     */
+    public void setEncodedAttributesLookupStrategy(
+            @Nonnull final Function<ProfileRequestContext, Set<String>> strategy) {
+        encodedAttributesLookupStrategy = Constraint.isNotNull(strategy, "Lookup strategy cannot be null");
+    }
+
+    @Override
+    @Nonnull @NonnullElements @NotLive public Set<String> getDeniedUserInfoAttributes(
+            @Nullable final ProfileRequestContext profileRequestContext) {
+        final Set<String> attributes = deniedUserInfoAttributesLookupStrategy.apply(profileRequestContext);
+        if (attributes != null) {
+            return CollectionSupport.copyToSet(attributes);
+        }
+        return CollectionSupport.emptySet();
+    }
+
+    /**
+     * Set the set of attribute IDs which should be omitted from the UserInfo token.
+     *
+     * <p>Default behavior is to include all claims, but omitted claims also affect the set that
+     * may need to be embedded for recovery into the access/refresh tokens.</p>
+     *
+     * @param attributes the attribute IDs to omit from UserInfo token
+     */
+    public void setDeniedUserInfoAttributes(@Nullable @NonnullElements final Collection<String> attributes) {
+        if (attributes == null || attributes.isEmpty()) {
+            deniedUserInfoAttributesLookupStrategy = FunctionSupport.constant(null);
+        } else {
+            deniedUserInfoAttributesLookupStrategy = FunctionSupport.constant(
+                    Set.copyOf(StringSupport.normalizeStringCollection(attributes)));
+        }
+    }
+
+    /**
+     * Set a lookup strategy for the set of attribute IDs which should be omitted from the UserInfo token.
+     *
+     * @param strategy lookup strategy
+     */
+    public void setDeniedUserInfoAttributesLookupStrategy(
+            @Nonnull final Function<ProfileRequestContext, Set<String>> strategy) {
+        deniedUserInfoAttributesLookupStrategy = Constraint.isNotNull(strategy, "Lookup strategy cannot be null");
+    }
 }

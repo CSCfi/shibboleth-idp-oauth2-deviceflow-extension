@@ -20,7 +20,9 @@
         p:userCodeLength="%{devicegrant.userCode.defaultLength:8}"
         p:deviceCodeLifetime="%{devicegrant.deviceCode.defaultLifetime:PT10M}"
         p:pollingInterval="%{devicegrant.pollingInterval:PT5S}"
-        p:verificationURI="%{devicegrant.verificationURI:#{null}}" />
+        p:verificationURI="%{devicegrant.verificationURI:#{null}}"
+        p:encodedAttributes="%{idp.oidc.encodedAttributes:%{idp.oidc.embeddedAttributes:}}"
+        p:deniedUserInfoAttributes="%{idp.oidc.deniedUserInfoAttributes:}" />
 
     <!-- Metadata-driven variants. -->
 
@@ -45,6 +47,25 @@
         <property name="verificationURILookupStrategy">
             <bean parent="shibboleth.MDDrivenStringProperty" p:propertyName="verificationURI"
                 p:defaultValue="%{devicegrant.verificationURI:#{null}}" />
+        </property>
+        <property name="encodedAttributesLookupStrategy">
+            <bean parent="shibboleth.MDDrivenSetProperty" p:propertyName="encodedAttributes">
+                <property name="defaultValue">
+                    <bean parent="shibboleth.CommaDelimStringArray">
+                        <constructor-arg type="java.lang.String"
+                            value="%{idp.oidc.encodedAttributes:%{idp.oidc.embeddedAttributes:}}" />
+                    </bean>
+                </property>
+            </bean>
+        </property>
+        <property name="deniedUserInfoAttributesLookupStrategy">
+            <bean parent="shibboleth.MDDrivenSetProperty" p:propertyName="deniedUserInfoAttributes">
+                <property name="defaultValue">
+                    <bean parent="shibboleth.CommaDelimStringArray">
+                        <constructor-arg type="java.lang.String" value="%{idp.oidc.deniedUserInfoAttributes:}" />
+                    </bean>
+                </property>
+            </bean>
         </property>
     </bean>
 

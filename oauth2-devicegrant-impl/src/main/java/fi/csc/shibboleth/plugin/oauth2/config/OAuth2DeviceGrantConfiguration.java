@@ -17,6 +17,7 @@
 package fi.csc.shibboleth.plugin.oauth2.config;
 
 import java.time.Duration;
+import java.util.Set;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -25,7 +26,9 @@ import org.opensaml.profile.context.ProfileRequestContext;
 
 import net.shibboleth.oidc.profile.config.OIDCSSOProviderConfiguration;
 import net.shibboleth.shared.annotation.ConfigurationSetting;
+import net.shibboleth.shared.annotation.constraint.NonnullElements;
 import net.shibboleth.shared.annotation.constraint.NotEmpty;
+import net.shibboleth.shared.annotation.constraint.NotLive;
 import net.shibboleth.shared.annotation.constraint.Positive;
 
 /**
@@ -116,5 +119,31 @@ public interface OAuth2DeviceGrantConfiguration extends OIDCSSOProviderConfigura
      */
     @ConfigurationSetting(name = "verificationURI")
     @Nullable @NotEmpty String getVerificationURI(@Nullable final ProfileRequestContext profileRequestContext);
+
+    /**
+     * Get the set of attribute IDs which should be encoded in encrypted form into the authorization code
+     * and/or access/refresh tokens to enable recovery on the back-channel.
+     *
+     * @param profileRequestContext profile request context
+     *
+     * @return the attribute IDs to encode
+     */
+    @ConfigurationSetting(name = "encodedAttributes")
+    @Nonnull @NonnullElements @NotLive Set<String> getEncodedAttributes(
+            @Nullable final ProfileRequestContext profileRequestContext);
+
+    /**
+     * Get the set of attribute IDs which should be omitted from the UserInfo token.
+     *
+     * <p>Default behavior is to include all claims, but omitted claims also affect the set that
+     * may need to be embedded for recovery into the access/refresh tokens.</p>
+     *
+     * @param profileRequestContext profile request context
+     *
+     * @return the attribute IDs to omit from UserInfo token
+     */
+    @ConfigurationSetting(name = "deniedUserInfoAttributes")
+    @Nonnull @NonnullElements @NotLive Set<String> getDeniedUserInfoAttributes(
+            @Nullable final ProfileRequestContext profileRequestContext);
 
 }
