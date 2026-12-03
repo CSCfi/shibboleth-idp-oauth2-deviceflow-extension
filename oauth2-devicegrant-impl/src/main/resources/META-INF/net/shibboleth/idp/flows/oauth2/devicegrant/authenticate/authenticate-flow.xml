@@ -24,12 +24,16 @@
         <transition on="proceed" to="DoMetadataLookup" />
         <transition on="NoUserCode" to="DisplayUserCodePage" />
         <transition on="InvalidUserCode" to="DisplayUserCodePage">
-            <set name="flashScope.userCodeError" value="'InvalidUserCode'" />
+            <set name="flowScope.userCodeError" value="'InvalidUserCode'" />
+        </transition>
+        <transition on="AccountLocked" to="DisplayUserCodePage">
+            <set name="flowScope.userCodeError" value="'AccountLocked'" />
         </transition>
     </action-state>
 
     <view-state id="DisplayUserCodePage" view="#{flowRequestContext.activeFlow.id}-usercode">
         <on-render>
+            <evaluate expression="flowScope.remove('userCodeError')" result="viewScope.userCodeError" />
             <evaluate expression="environment" result="viewScope.environment" />
             <evaluate expression="opensamlProfileRequestContext" result="viewScope.profileRequestContext" />
             <evaluate expression="T(net.shibboleth.shared.codec.HTMLEncoder)" result="viewScope.encoder" />
@@ -53,10 +57,13 @@
         <transition on="proceed" to="DoMetadataLookup" />
         <!-- ADDED -->
         <transition on="NoUserCode" to="DisplayUserCodePage">
-            <set name="flashScope.userCodeError" value="'NoUserCode'" />
+            <set name="flowScope.userCodeError" value="'NoUserCode'" />
         </transition>
         <transition on="InvalidUserCode" to="DisplayUserCodePage">
-            <set name="flashScope.userCodeError" value="'InvalidUserCode'" />
+            <set name="flowScope.userCodeError" value="'InvalidUserCode'" />
+        </transition>
+        <transition on="AccountLocked" to="DisplayUserCodePage">
+            <set name="flowScope.userCodeError" value="'AccountLocked'" />
         </transition>
     </action-state>
 

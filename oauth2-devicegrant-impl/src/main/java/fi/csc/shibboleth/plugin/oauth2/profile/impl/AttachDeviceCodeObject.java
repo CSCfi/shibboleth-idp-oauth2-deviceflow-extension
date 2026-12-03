@@ -32,6 +32,8 @@ import fi.csc.shibboleth.plugin.oauth2.devicegrant.profile.context.navigate.Devi
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceCodeObject;
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceCodesCache;
 import net.minidev.json.parser.ParseException;
+import net.shibboleth.idp.authn.AccountLockoutManager;
+import net.shibboleth.idp.authn.AuthnEventIds;
 import net.shibboleth.idp.profile.AbstractProfileAction;
 import net.shibboleth.shared.annotation.constraint.NonnullAfterInit;
 import net.shibboleth.shared.component.ComponentInitializationException;
@@ -51,7 +53,7 @@ public class AttachDeviceCodeObject extends AbstractProfileAction {
 
     /** Class logger. */
     @Nonnull
-    private Logger log = LoggerFactory.getLogger(AttachDeviceCodeObject.class);
+    private final Logger log = LoggerFactory.getLogger(AttachDeviceCodeObject.class);
 
     /** User code. */
     @Nullable
@@ -67,6 +69,10 @@ public class AttachDeviceCodeObject extends AbstractProfileAction {
 
     /** Device user authentication context. */
     private DeviceUserAuthenticationContext ctx;
+
+    /** Optional lockout management interface. */
+    @Nullable
+    private AccountLockoutManager lockoutManager;
 
     /**
      * Constructor.
@@ -94,6 +100,16 @@ public class AttachDeviceCodeObject extends AbstractProfileAction {
     public void setDeviceCodesCache(@Nonnull final DeviceCodesCache cache) {
         checkSetterPreconditions();
         deviceCodesCache = Constraint.isNotNull(cache, "DeviceCodesCache cannot be null");
+    }
+
+    /**
+     * Set an account lockout management component.
+     *
+     * @param manager lockout manager
+     */
+    public void setLockoutManager(@Nullable final AccountLockoutManager manager) {
+        checkSetterPreconditions();
+        lockoutManager = manager;
     }
 
     /** {@inheritDoc} */
@@ -126,6 +142,11 @@ public class AttachDeviceCodeObject extends AbstractProfileAction {
     /** {@inheritDoc} */
     @Override
     protected void doExecute(@Nonnull final ProfileRequestContext profileRequestContext) {
+        if (lockoutManager != null && lockoutManager.check(profileRequestContext)) {
+            log.info("{} User code attempts locked out", getLogPrefix());
+            ActionSupport.buildEvent(profileRequestContext, AuthnEventIds.ACCOUNT_LOCKED);
+            return;
+        }
         DeviceCodeObject obj = null;
         try {
             obj = deviceCodesCache.getDeviceCode(userCode);
@@ -136,6 +157,9 @@ public class AttachDeviceCodeObject extends AbstractProfileAction {
         }
         if (obj == null) {
             log.warn("{} No device code object matching the user code", getLogPrefix());
+            if (lockoutManager != null && !lockoutManager.increment(profileRequestContext)) {
+                log.warn("{} Failed to increment lockout counter", getLogPrefix());
+            }
             ActionSupport.buildEvent(profileRequestContext, DeviceEventIds.INVALID_USER_CODE);
             return;
         }

@@ -24,6 +24,29 @@
         depends-on="shibboleth.LoggingService"
         p:storage-ref="#{'%{devicegrant.deviceCodeCache.StorageService:shibboleth.StorageService}'.trim()}" />
 
+    <!-- Lockout of user code attempts by client address. -->
+    <bean id="devicegrant.UserCodeLockoutManager" lazy-init="true" parent="shibboleth.StorageBackedAccountLockoutManager"
+        p:storageService-ref="#{'%{devicegrant.userCode.lockout.StorageService:shibboleth.StorageService}'.trim()}"
+        p:maxAttempts="%{devicegrant.userCode.lockout.maxAttempts:20}"
+        p:counterInterval="%{devicegrant.userCode.lockout.counterInterval:PT5M}"
+        p:lockoutDuration="%{devicegrant.userCode.lockout.lockoutDuration:PT5M}"
+        p:extendLockoutDuration="%{devicegrant.userCode.lockout.extendLockoutDuration:false}">
+        <property name="lockoutKeyStrategy">
+            <bean class="fi.csc.shibboleth.plugin.oauth2.devicegrant.profile.context.navigate.ClientAddressLockoutKeyFunction"
+                p:httpServletRequestSupplier-ref="shibboleth.HttpServletRequestSupplier" />
+        </property>
+    </bean>
+
+    <!-- Default mapped errors of the device authorization endpoint. -->
+    <bean id="devicegrant.DefaultAuthorizeMappedErrors" parent="shibboleth.oidc.DefaultApiMappedErrors">
+        <property name="sourceMap">
+            <map value-type="com.nimbusds.oauth2.sdk.ErrorObject" merge="true">
+                <entry key="#{T(fi.csc.shibboleth.plugin.oauth2.devicegrant.profile.DeviceEventIds).UNKNOWN_CLIENT}"
+                    value="#{T(com.nimbusds.oauth2.sdk.OAuth2Error).INVALID_CLIENT}" />
+            </map>
+        </property>
+    </bean>
+
     <!-- Default mapped errors of the device grant token endpoint. -->
     <bean id="devicegrant.DefaultTokenMappedErrors" parent="shibboleth.oidc.DefaultApiMappedErrors">
         <property name="sourceMap">

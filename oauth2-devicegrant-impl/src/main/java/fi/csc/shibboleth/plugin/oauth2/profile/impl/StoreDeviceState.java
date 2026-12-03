@@ -17,6 +17,7 @@
 package fi.csc.shibboleth.plugin.oauth2.profile.impl;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.Function;
@@ -26,10 +27,12 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import org.opensaml.profile.action.EventIds;
+import org.opensaml.storage.VersionMismatchException;
 import org.opensaml.profile.context.ProfileRequestContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.nimbusds.oauth2.sdk.GrantType;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.openid.connect.sdk.claims.ClaimsSet;
 
@@ -55,6 +58,7 @@ import net.shibboleth.profile.context.RelyingPartyContext;
 import net.shibboleth.profile.context.navigate.IssuerLookupFunction;
 import net.shibboleth.shared.annotation.ParameterName;
 import net.shibboleth.shared.annotation.constraint.NonnullAfterInit;
+import net.shibboleth.shared.collection.Pair;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.logic.Constraint;
 import net.shibboleth.shared.security.DataSealer;
@@ -71,9 +75,15 @@ import org.opensaml.profile.action.ActionSupport;
  */
 public class StoreDeviceState extends AbstractOIDCResponseAction {
 
+    /** Redirect URI of the grant. */
+    @Nonnull private static final URI GRANT_REDIRECT_URI = URI.create(GrantType.DEVICE_CODE.getValue());
+
+    /** Maximum attempts to update the device state. */
+    private static final int MAX_UPDATE_ATTEMPTS = 3;
+
     /** Class logger. */
     @Nonnull
-    private Logger log = LoggerFactory.getLogger(StoreDeviceState.class);
+    private final Logger log = LoggerFactory.getLogger(StoreDeviceState.class);
 
     /** Expiration of device/user codes in milliseconds. */
     private Duration expiration;
@@ -348,49 +358,26 @@ public class StoreDeviceState extends AbstractOIDCResponseAction {
     }
     // Checkstyle: CyclomaticComplexity|ReturnCount ON
 
-    // Checkstyle: CyclomaticComplexity|MethodLength OFF
+    // Checkstyle: CyclomaticComplexity|MethodLength|ReturnCount OFF
     /** {@inheritDoc} */
     @Override
     protected void doExecute(@Nonnull final ProfileRequestContext profileRequestContext) {
-        try {
-            if (!deviceCodesCache.removeDeviceCode(userCode)) {
-                log.error("{} User code has already been used", getLogPrefix());
-                ActionSupport.buildEvent(profileRequestContext, DeviceEventIds.INVALID_USER_CODE);
-                return;
-            }
-        } catch (final IOException e) {
-            log.error("{} Error accessing device code cache", getLogPrefix(), e);
-            ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
-            return;
-        }
-        final DeviceStateObject currentStateObject;
-        try {
-            currentStateObject = deviceCodesCache.getDeviceState(deviceCode);
-        } catch (final IOException | ParseException e) {
-            log.error("{} Error accessing device code cache", getLogPrefix(), e);
-            ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
-            return;
-        }
-        if (currentStateObject == null) {
-            log.error("{} No device state for the device code", getLogPrefix());
-            ActionSupport.buildEvent(profileRequestContext, EventIds.INVALID_MESSAGE);
-            return;
-        }
-        DeviceStateObject deviceStateObject = null;
-        if (!userApprovalLookupStrategy.apply(profileRequestContext.getInboundMessageContext())) {
-            deviceStateObject = currentStateObject.withState(DeviceStateObject.State.DENIED, null, null);
-        } else {
+        final boolean approved = userApprovalLookupStrategy.apply(profileRequestContext.getInboundMessageContext());
+        String sealedGrant = null;
+        Long grantExpiresAt = null;
+        if (approved) {
             final Instant now = Instant.now();
             final Instant dateExp = now.plus(expiration);
             ClaimsSet claims = null;
+            ClaimsSet claimsID = null;
             ClaimsSet claimsUI = null;
             final OIDCAuthenticationResponseTokenClaimsContext tokenClaimsCtx = tokenClaimsContextLookupStrategy
                     .apply(profileRequestContext);
             if (tokenClaimsCtx != null) {
                 claims = tokenClaimsCtx.getClaims();
+                claimsID = tokenClaimsCtx.getIdtokenClaims();
                 claimsUI = tokenClaimsCtx.getUserinfoClaims();
             }
-            final AuthorizeCodeClaimsSet claimsSet;
             JSONArray consented = null;
             final OIDCAuthenticationResponseConsentContext consentCtx = consentContextLookupStrategy
                     .apply(profileRequestContext);
@@ -398,18 +385,19 @@ public class StoreDeviceState extends AbstractOIDCResponseAction {
                 consented = consentCtx.getConsentedAttributes();
             }
             try {
-                claimsSet = new AuthorizeCodeClaimsSet.Builder().setJWTID(idGenerator)
-                        .setClientID(new ClientID(rpCtx.getRelyingPartyId()))
+                final AuthorizeCodeClaimsSet claimsSet = new AuthorizeCodeClaimsSet.Builder().setJWTID(idGenerator)
+                        .setClientID(new ClientID(rpCtx.getRelyingPartyId())).setRedirectURI(GRANT_REDIRECT_URI)
                         .setIssuer(issuerLookupStrategy.apply(profileRequestContext))
                         .setPrincipal(subjectCtx.getPrincipalName()).setSubject(getOidcResponseContext().getSubject())
                         .setIssuedAt(now).setExpiresAt(dateExp).setACR(getOidcResponseContext().getAcr())
                         .setAuthenticationTime(getOidcResponseContext().getAuthTime())
                         .setScope(getOidcResponseContext().getScope()).setConsentedClaims(consented).setDlClaims(claims)
-                        .setDlClaimsUI(claimsUI).setConsentEnabled(consentEnabledPredicate.test(profileRequestContext))
+                        .setDlClaimsID(claimsID).setDlClaimsUI(claimsUI)
+                        .setConsentEnabled(consentEnabledPredicate.test(profileRequestContext))
                         .setSessionIdentifier(getOidcResponseContext().getSessionId())
                         .build();
-                deviceStateObject = currentStateObject.withState(DeviceStateObject.State.APPROVED,
-                        claimsSet.serialize(dataSealer), dateExp.toEpochMilli());
+                sealedGrant = claimsSet.serialize(dataSealer);
+                grantExpiresAt = dateExp.toEpochMilli();
                 log.debug("{} Generated grant claims set {} expiring at {}", getLogPrefix(), claimsSet.serialize(),
                         dateExp);
             } catch (final DataSealerException e) {
@@ -418,17 +406,60 @@ public class StoreDeviceState extends AbstractOIDCResponseAction {
                 return;
             }
         }
-        try {
-            if (!deviceCodesCache.updateDeviceState(deviceCode, deviceStateObject)) {
-                log.error("{} Unable to update device state object to approved ", getLogPrefix());
+        DeviceStateObject deviceStateObject = null;
+        for (int attempt = 1; deviceStateObject == null; attempt++) {
+            final Pair<Long, DeviceStateObject> versionedState;
+            try {
+                versionedState = deviceCodesCache.getVersionedDeviceState(deviceCode);
+            } catch (final IOException | ParseException e) {
+                log.error("{} Error accessing device code cache", getLogPrefix(), e);
                 ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
                 return;
             }
-            log.debug("{} Device state updated as {}", getLogPrefix(), deviceStateObject.getState().toString());
+            final DeviceStateObject currentStateObject = versionedState != null ? versionedState.getSecond() : null;
+            if (currentStateObject == null) {
+                log.error("{} No device state for the device code", getLogPrefix());
+                ActionSupport.buildEvent(profileRequestContext, EventIds.INVALID_MESSAGE);
+                return;
+            }
+            if (currentStateObject.getState() != DeviceStateObject.State.PENDING) {
+                log.error("{} User code has already been used", getLogPrefix());
+                ActionSupport.buildEvent(profileRequestContext, DeviceEventIds.INVALID_USER_CODE);
+                return;
+            }
+            final DeviceStateObject newStateObject = approved
+                    ? currentStateObject.withState(DeviceStateObject.State.APPROVED, sealedGrant, grantExpiresAt)
+                    : currentStateObject.withState(DeviceStateObject.State.DENIED, null, null);
+            final Long version = versionedState.getFirst();
+            assert version != null;
+            try {
+                if (!deviceCodesCache.updateDeviceState(deviceCode, newStateObject, version)) {
+                    log.error("{} Unable to update device state object", getLogPrefix());
+                    ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
+                    return;
+                }
+                deviceStateObject = newStateObject;
+            } catch (final VersionMismatchException e) {
+                if (attempt >= MAX_UPDATE_ATTEMPTS) {
+                    log.error("{} Device state kept changing, unable to update it", getLogPrefix());
+                    ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
+                    return;
+                }
+                log.debug("{} Device state changed during update, retrying", getLogPrefix());
+            } catch (final IOException e) {
+                log.error("{} Error storing device state", getLogPrefix(), e);
+                ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
+                return;
+            }
+        }
+        log.debug("{} Device state updated as {}", getLogPrefix(), deviceStateObject.getState().toString());
+        try {
+            if (!deviceCodesCache.removeDeviceCode(userCode)) {
+                log.warn("{} User code was already removed", getLogPrefix());
+            }
         } catch (final IOException e) {
-            log.error("{} Error storing device state", getLogPrefix(), e);
-            ActionSupport.buildEvent(profileRequestContext, EventIds.IO_ERROR);
+            log.warn("{} Error removing the user code, it expires with the device code", getLogPrefix(), e);
         }
     }
-    // Checkstyle: CyclomaticComplexity|MethodLength ON
+    // Checkstyle: CyclomaticComplexity|MethodLength|ReturnCount ON
 }

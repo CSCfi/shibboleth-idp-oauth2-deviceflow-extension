@@ -11,6 +11,7 @@
 ## response - HttpServletResponse
 ## environment - Spring Environment object for property resolution
 ## custom - arbitrary object injected by deployer
+## userCodeError - InvalidUserCode, AccountLocked or NoUserCode after a failed user code
 ##
 ##
 <!DOCTYPE html>
@@ -30,9 +31,10 @@
          <section>
             <form action="$flowExecutionUrl" method="post">
                #parse("csrf/csrf.vm")
-               #set ($userCodeError = $flowRequestContext.getFlashScope().get("userCodeError"))
                #if ($userCodeError == "InvalidUserCode")
                <p class="output-message output--error">#springMessageText("idp.login.usercode.invalid", "The user code is not valid or has expired.")</p>
+               #elseif ($userCodeError == "AccountLocked")
+               <p class="output-message output--error">#springMessageText("idp.login.usercode.locked", "Too many invalid user codes. Try again later.")</p>
                #elseif ($userCodeError == "NoUserCode")
                <p class="output-message output--error">#springMessageText("idp.login.usercode.missing", "Enter the user code.")</p>
                #end

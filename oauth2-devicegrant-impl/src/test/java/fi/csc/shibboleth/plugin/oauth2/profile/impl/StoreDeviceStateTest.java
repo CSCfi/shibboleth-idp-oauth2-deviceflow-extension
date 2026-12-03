@@ -17,6 +17,7 @@
 package fi.csc.shibboleth.plugin.oauth2.profile.impl;
 
 import java.io.IOException;
+import java.net.URI;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -32,17 +33,22 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import com.nimbusds.oauth2.sdk.GrantType;
 import com.nimbusds.oauth2.sdk.Scope;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 
 import fi.csc.shibboleth.plugin.oauth2.config.impl.DefaultOAuth2DeviceGrantConfiguration;
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.messaging.context.DeviceUserAuthenticationContext;
+import fi.csc.shibboleth.plugin.oauth2.devicegrant.profile.DeviceEventIds;
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceCodeObject;
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceCodesCache;
 import fi.csc.shibboleth.plugin.oauth2.devicegrant.storage.DeviceStateObject;
 import net.minidev.json.parser.ParseException;
 import net.shibboleth.idp.authn.context.SubjectContext;
 import net.shibboleth.idp.plugin.oidc.op.messaging.context.OIDCAuthenticationResponseContext;
+import net.shibboleth.idp.plugin.oidc.op.messaging.context.OIDCAuthenticationResponseTokenClaimsContext;
+import net.shibboleth.idp.plugin.oidc.op.token.support.AuthorizeCodeClaimsSet;
+import net.shibboleth.idp.plugin.oidc.op.token.support.RefreshTokenClaimsSet;
 import net.shibboleth.idp.profile.testing.ActionTestingSupport;
 import net.shibboleth.idp.profile.IdPEventIds;
 import net.shibboleth.idp.profile.testing.RequestContextBuilder;
@@ -144,11 +150,46 @@ public class StoreDeviceStateTest {
     }
 
     @Test
+    public void testApprovedDeliveryClaims() throws Exception {
+        final OIDCAuthenticationResponseTokenClaimsContext tokenClaimsCtx = profileRequestCtx.getOutboundMessageContext()
+                .getSubcontext(OIDCAuthenticationResponseContext.class)
+                .ensureSubcontext(OIDCAuthenticationResponseTokenClaimsContext.class);
+        tokenClaimsCtx.getClaims().setClaim("both", "value1");
+        tokenClaimsCtx.getIdtokenClaims().setClaim("idtoken", "value2");
+        tokenClaimsCtx.getUserinfoClaims().setClaim("userinfo", "value3");
+        ActionTestingSupport.assertProceedEvent(action.execute(requestCtx));
+        final AuthorizeCodeClaimsSet grant = AuthorizeCodeClaimsSet
+                .parse(deviceCodesCache.getDeviceState("DC123456").getAccessToken(), getDataSealer());
+        Assert.assertEquals(grant.getDeliveryClaims().getStringClaim("both"), "value1");
+        Assert.assertEquals(grant.getIDTokenDeliveryClaims().getStringClaim("idtoken"), "value2");
+        Assert.assertEquals(grant.getUserinfoDeliveryClaims().getStringClaim("userinfo"), "value3");
+    }
+
+    @Test
+    public void testApprovedGrantSupportsRefreshToken() throws Exception {
+        ActionTestingSupport.assertProceedEvent(action.execute(requestCtx));
+        final AuthorizeCodeClaimsSet grant = AuthorizeCodeClaimsSet
+                .parse(deviceCodesCache.getDeviceState("DC123456").getAccessToken(), getDataSealer());
+        Assert.assertEquals(grant.getRedirectURI(), URI.create(GrantType.DEVICE_CODE.getValue()));
+        final RefreshTokenClaimsSet refreshToken = new RefreshTokenClaimsSet.Builder(grant, Instant.now(),
+                Instant.now().plusSeconds(60)).build();
+        Assert.assertEquals(refreshToken.getRedirectURI(), grant.getRedirectURI());
+    }
+
+    @Test
     public void testUserCodeUsedOnce() throws IOException, ParseException {
         ActionTestingSupport.assertProceedEvent(action.execute(requestCtx));
         Assert.assertNull(deviceCodesCache.getDeviceCode("UC123456"));
         ActionTestingSupport.assertEvent(action.execute(requestCtx), EventIds.INVALID_MESSAGE);
         Assert.assertEquals(DeviceStateObject.State.APPROVED, deviceCodesCache.getDeviceState("DC123456").getState());
+    }
+
+    @Test
+    public void testAlreadyDecided() throws IOException, ParseException {
+        deviceCodesCache.updateDeviceState("DC123456", deviceCodesCache.getDeviceState("DC123456")
+                .withState(DeviceStateObject.State.DENIED, null, null));
+        ActionTestingSupport.assertEvent(action.execute(requestCtx), DeviceEventIds.INVALID_USER_CODE);
+        Assert.assertEquals(DeviceStateObject.State.DENIED, deviceCodesCache.getDeviceState("DC123456").getState());
     }
 
     @Test
