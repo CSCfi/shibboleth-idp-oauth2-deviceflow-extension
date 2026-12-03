@@ -1,5 +1,5 @@
 <!--
-    Copy of the OpenID Connect Provider plugin 4.3.0 oidc/token flow with the device code grant added.
+    Copy of the OpenID Connect Provider plugin 4.4.0 oidc/token flow with the device code grant added.
 
     ADDED
       DeviceCodeGrantProcessing state   the device code grant

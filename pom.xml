@@ -7,7 +7,7 @@
   <description>An IdP plugin implementing OAuth 2.0 Device Authorization Grant.</description>
   <groupId>fi.csc.shibboleth.plugin.oauth2.devicegrant</groupId>
   <artifactId>idp-plugin-oauth2-devicegrant</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
   <packaging>pom</packaging>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -19,8 +19,8 @@
     <idp.version>5.0.0</idp.version>
     <opensaml.groupId>org.opensaml</opensaml.groupId>
     <opensaml.version>5.0.0</opensaml.version>
-    <oidc.common.version>3.3.0</oidc.common.version>
-    <oidc.op.version>4.3.0</oidc.op.version>
+    <oidc.common.version>3.4.0</oidc.common.version>
+    <oidc.op.version>4.4.0</oidc.op.version>
     <oauth2-oidc-sdk.version>10.15</oauth2-oidc-sdk.version>
     <java-shib-shared.version>9.0.0</java-shib-shared.version>
     <jackson.version>2.15.2</jackson.version>

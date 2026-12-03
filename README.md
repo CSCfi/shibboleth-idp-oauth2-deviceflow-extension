@@ -48,28 +48,37 @@ The plugin provides three endpoints:
 
 Key points:
 
-- The plugin supports only OIDC OP 4.3; see [Plugin Installation](#plugin-installation).
-- Its token endpoint is based on the OP 4.3.0 token endpoint, with the device code grant added.
+- Version 1.2 supports only OIDC OP 4.4 and version 1.1 only OIDC OP 4.3; see [Plugin Installation](#plugin-installation).
+- Its token endpoint is based on the token endpoint of that OP version, with the device code grant added.
 
 ## Plugin Installation
 
 > **Note**
-> Install this plugin only with OIDC OP **4.3** (version 4.3.0 or a patch release). The plugin
-> includes a copy of the OP 4.3.0 token endpoint and uses classes and beans from that release.
-> Other OP versions are not supported. The plugin has been tested with OP 4.3.1.
+> Install the plugin version that matches your OIDC OP version. Each plugin version includes a copy
+> of the token endpoint of its OP version and uses classes and beans from that release. Other OP
+> versions are not supported.
 >
-> Building on 4.3.0 is a trade-off. The plugin works with every 4.3 patch release, so you can
-> install it without first updating the OP. The downside is that the plugins token endpoint does not get
+> | Plugin | OIDC OP | Token endpoint based on |
+> |---|---|---|
+> | 1.2 | 4.4 | OP 4.4.0 |
+> | 1.1 | 4.3 | OP 4.3.0 |
+>
+> `plugin.sh -u` offers 1.2 also on OP 4.3. The update then stops because the module `idp.oidc.OP.7`
+> is not enabled. On OP 4.3, install 1.1 from its release URL. When you update the OP from 4.3 to 4.4,
+> update this plugin to 1.2 after the OP.
+>
+> Only for 1.1: building on 4.3.0 is a trade-off. Version 1.1 works with every 4.3 patch release, so you can
+> install it without first updating the OP. The downside is that its token endpoint does not get
 > the token endpoint fixes of later patch releases. OP 4.3.3 fixes JOIDC-299: for clients accepted by
 > the unregistered client policy, the `redirect_uri` of the token request has to match the one of the
-> authorization request. The token endpoint of this plugin does not have this check. If you
-> do not allow unregistered clients, this does not affect you.
+> authorization request. The token endpoint of version 1.1 does not have this check. If you
+> do not allow unregistered clients, this does not affect you. Version 1.2 has this check.
 
 | Plugin | Plugin ID | Module(s) | Depends on | Bug Reporting |
 |---|---|---|---|---|
-| OAuth 2.0 Device Authorization Grant | `fi.csc.shibboleth.plugin.oauth2.devicegrant` | `idp.DeviceGrant` | `idp.oidc.OP.6` | janne.lauros@csc.fi |
+| OAuth 2.0 Device Authorization Grant | `fi.csc.shibboleth.plugin.oauth2.devicegrant` | `idp.DeviceGrant` | `idp.oidc.OP.7` (1.2), `idp.oidc.OP.6` (1.1) | janne.lauros@csc.fi |
 
-Requires IdP **5.0.0** or later and OIDC OP **4.3**.
+Requires IdP **5.0.0** or later and OIDC OP **4.4** (plugin 1.2) or **4.3** (plugin 1.1).
 
 ### Dependencies
 
@@ -101,9 +110,13 @@ mkdir -p credentials/fi.csc.shibboleth.plugin.oauth2.devicegrant
 wget -O credentials/fi.csc.shibboleth.plugin.oauth2.devicegrant/truststore.asc \
   https://raw.githubusercontent.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/master/oauth2-devicegrant-dist/src/main/resources/bootstrap/keys.txt
 
-# Install a release.
+# Install a release, on OIDC OP 4.4.
 bin/plugin.sh \
-  -i https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases/download/v1.1.0/shibboleth-idp-plugin-oauth2-devicegrant-1.1.0.tar.gz
+  -i https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases/download/v1.2.0/shibboleth-idp-plugin-oauth2-devicegrant-1.2.0.tar.gz
+
+# On OIDC OP 4.3, install 1.1.0 instead.
+# bin/plugin.sh \
+#   -i https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases/download/v1.1.0/shibboleth-idp-plugin-oauth2-devicegrant-1.1.0.tar.gz
 
 # Later, update to the latest release.
 bin/plugin.sh -u fi.csc.shibboleth.plugin.oauth2.devicegrant
@@ -409,8 +422,8 @@ continue to use the OP's token endpoint.
 
 The plugin's token endpoint also supports the grant types handled by the OP token endpoint:
 `authorization_code`, `refresh_token`, `client_credentials`, and the device code grant. All use
-**OAUTH2.Token**, so one endpoint can serve all clients. It is based on the OP 4.3.0 token endpoint;
-see the note in [Plugin Installation](#plugin-installation). The plugin does not publish this endpoint
+**OAUTH2.Token**, so one endpoint can serve all clients. It is based on the OP 4.4.0 token endpoint
+in version 1.2 and on the OP 4.3.0 token endpoint in version 1.1; see the note in [Plugin Installation](#plugin-installation). The plugin does not publish this endpoint
 automatically. Choose one of the following options to make clients use it:
 
 - [Option 1: Publishing the token endpoint of the plugin](#option-1-publishing-the-token-endpoint-of-the-plugin):
