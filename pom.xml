@@ -7,7 +7,7 @@
   <description>An IdP plugin implementing OAuth 2.0 Device Authorization Grant.</description>
   <groupId>fi.csc.shibboleth.plugin.oauth2.devicegrant</groupId>
   <artifactId>idp-plugin-oauth2-devicegrant</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <packaging>pom</packaging>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

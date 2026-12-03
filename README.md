@@ -23,6 +23,7 @@
 - [Reference](#reference)
   - [Profile configuration settings](#profile-configuration-settings)
   - [Properties](#properties)
+  - [User code lockout](#user-code-lockout)
   - [Beans](#beans)
   - [Views](#views)
 
@@ -56,6 +57,13 @@ Key points:
 > Install this plugin only with OIDC OP **4.3** (version 4.3.0 or a patch release). The plugin
 > includes a copy of the OP 4.3.0 token endpoint and uses classes and beans from that release.
 > Other OP versions are not supported. The plugin has been tested with OP 4.3.1.
+>
+> Building on 4.3.0 is a trade-off. The plugin works with every 4.3 patch release, so you can
+> install it without first updating the OP. The downside is that the plugins token endpoint does not get
+> the token endpoint fixes of later patch releases. OP 4.3.3 fixes JOIDC-299: for clients accepted by
+> the unregistered client policy, the `redirect_uri` of the token request has to match the one of the
+> authorization request. The token endpoint of this plugin does not have this check. If you
+> do not allow unregistered clients, this does not affect you.
 
 | Plugin | Plugin ID | Module(s) | Depends on | Bug Reporting |
 |---|---|---|---|---|
@@ -70,6 +78,11 @@ Requires IdP **5.0.0** or later and OIDC OP **4.3**.
 > following the Shibboleth wiki's [OIDC OP installation instructions](https://shibboleth.atlassian.net/wiki/spaces/IDPPLUGINS/pages/1376878976/OIDC+OP).
 
 ### Installation example
+
+> **Note**
+> When updating from 1.0.0, the IdP keeps your views and *conf/devicegrant.properties* and writes
+> the new versions next to them with an `.idpnew` extension. You need to merge the new views to yours. The
+> 1.0.0 *authenticate-usercode.vm* does not show user code errors after installing this release.
 
 Download releases from this repository's [releases page](https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases).
 
@@ -90,7 +103,7 @@ wget -O credentials/fi.csc.shibboleth.plugin.oauth2.devicegrant/truststore.asc \
 
 # Install a release.
 bin/plugin.sh \
-  -i https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases/download/v1.0.0/shibboleth-idp-plugin-oauth2-devicegrant-1.0.0.tar.gz
+  -i https://github.com/CSCfi/shibboleth-idp-oauth2-deviceflow-extension/releases/download/v1.1.0/shibboleth-idp-plugin-oauth2-devicegrant-1.1.0.tar.gz
 
 # Later, update to the latest release.
 bin/plugin.sh -u fi.csc.shibboleth.plugin.oauth2.devicegrant
@@ -126,8 +139,8 @@ In the examples below, `https://idp.example.org` is the IdP's base URL.
 
 Enable the device authorization and user verification endpoints with **OAUTH2.DeviceGrant**.
 Configure the token endpoint with the OP's **OAUTH2.Token**, adding the device code grant to
-`grantTypes`. Because device clients are registered clients, both configurations belong in the
-default relying party:
+`grantTypes`, and the UserInfo endpoint with the OP's **OIDC.UserInfo**. Because device clients are
+registered clients, these configurations belong in the default relying party:
 
 <details>
 <summary>conf/relying-party.xml</summary>
@@ -141,6 +154,8 @@ default relying party:
             <!-- Token endpoint, the device code grant enabled -->
             <bean parent="OAUTH2.Token"
                 p:grantTypes="authorization_code,refresh_token,urn:ietf:params:oauth:grant-type:device_code" />
+            <!-- UserInfo endpoint for the access tokens of the device grant -->
+            <ref bean="OIDC.UserInfo" />
         </list>
     </property>
 </bean>
@@ -159,7 +174,8 @@ the OP property `idp.oauth2.grantTypes` in *conf/oidc.properties*.
 **Format:** JSON
 
 Register the device as an OIDC client of the OP. Add the device grant to `grant_types` and list
-the scopes the client may request in `scope`:
+the scopes the client may request in `scope`. The device authorization endpoint answers
+`unauthorized_client` to a client whose `grant_types` does not include the device grant:
 
 <details>
 <summary>metadata/oidc-client.json</summary>
@@ -375,6 +391,7 @@ relying party override:
                 <bean parent="OAUTH2.DeviceGrant" p:verificationURI="https://idp.example.org/shortExample" />
                 <bean parent="OAUTH2.Token"
                     p:grantTypes="authorization_code,refresh_token,urn:ietf:params:oauth:grant-type:device_code" />
+                <ref bean="OIDC.UserInfo" />
             </list>
         </property>
     </bean>
@@ -392,7 +409,8 @@ continue to use the OP's token endpoint.
 
 The plugin's token endpoint also supports the grant types handled by the OP token endpoint:
 `authorization_code`, `refresh_token`, `client_credentials`, and the device code grant. All use
-**OAUTH2.Token**, so one endpoint can serve all clients. The plugin does not publish this endpoint
+**OAUTH2.Token**, so one endpoint can serve all clients. It is based on the OP 4.3.0 token endpoint;
+see the note in [Plugin Installation](#plugin-installation). The plugin does not publish this endpoint
 automatically. Choose one of the following options to make clients use it:
 
 - [Option 1: Publishing the token endpoint of the plugin](#option-1-publishing-the-token-endpoint-of-the-plugin):
@@ -500,6 +518,8 @@ also apply. **OAUTH2.DeviceGrant.MDDriven** is the metadata-driven variant.
 | `deviceCodeLifetime` | Duration | `PT10M` | Lifetime of the device code and the user code. Property `devicegrant.deviceCode.defaultLifetime`. |
 | `pollingInterval` | Duration | `PT5S` | `interval` of the device authorization response. Property `devicegrant.pollingInterval`. |
 | `verificationURI` | String | | Verification URI of the device authorization response. Built from the request when not set. Property `devicegrant.verificationURI`. |
+| `encodedAttributes` | Collection&lt;String&gt; | | Of the OP plugin, as for **OIDC.SSO**. Attribute IDs encoded into the grant and the tokens. Property `idp.oidc.encodedAttributes`. |
+| `deniedUserInfoAttributes` | Collection&lt;String&gt; | | Of the OP plugin, as for **OIDC.SSO**. Attribute IDs omitted from UserInfo. Property `idp.oidc.deniedUserInfoAttributes`. |
 | `tokenEndpointAuthMethods` | Collection&lt;String&gt; | | Of the OP plugin. Client authentication methods accepted. |
 | `inboundInterceptorFlows` | List&lt;String&gt; | | Interceptor flows run after the request is decoded. |
 | `outboundInterceptorFlows` | List&lt;String&gt; | | Interceptor flows run before the response is sent. Not run by the user verification endpoint. |
@@ -526,6 +546,12 @@ the OP token endpoint URL as `htu`. See
 |---|---|---|
 | `devicegrant.deviceCode.defaultLength` | `40` | Default of `deviceCodeLength`. |
 | `devicegrant.userCode.defaultLength` | `8` | Default of `userCodeLength`. |
+| `devicegrant.userCode.LockoutManager` | `devicegrant.UserCodeLockoutManager` | Bean id of the lockout manager of user code attempts. Empty turns the lockout off. See [User code lockout](#user-code-lockout). |
+| `devicegrant.userCode.lockout.maxAttempts` | `20` | Invalid user codes from one client address before the lockout. |
+| `devicegrant.userCode.lockout.counterInterval` | `PT5M` | Time after the last invalid user code when the count starts again. |
+| `devicegrant.userCode.lockout.lockoutDuration` | `PT5M` | Duration of the lockout. |
+| `devicegrant.userCode.lockout.extendLockoutDuration` | `false` | Whether an attempt during the lockout extends it. |
+| `devicegrant.userCode.lockout.StorageService` | `shibboleth.StorageService` | Storage of the lockout counters. Has to be server-side. |
 | `devicegrant.deviceCode.defaultLifetime` | `PT10M` | Default of `deviceCodeLifetime`. |
 | `devicegrant.pollingInterval` | `PT5S` | Default of `pollingInterval`. |
 | `devicegrant.verificationURI` | | Default of `verificationURI`. |
@@ -537,6 +563,59 @@ the OP token endpoint URL as `htu`. See
 | `devicegrant.requestParser.DeviceAuthenticationRequest` | | Bean id of a custom request parser of the user verification endpoint. |
 | `devicegrant.token.endpointReplacement` | `/profile/oidc/token` | Path of the OP token endpoint. A DPoP proof with `htu` of it is accepted at the token endpoint of the plugin. |
 
+### User code lockout
+
+> **Note**
+> The lockout is based on the client address of the request. If running behind a proxy or load
+> balancer, you need to configure the container to use the client address from the forwarded
+> headers. Otherwise all users will share the same counter and lockout.
+>
+> Users behind the same NAT or other shared address will also share the same counter. If many users
+> are sharing the same address, you may need to increase `devicegrant.userCode.lockout.maxAttempts`,
+> or disable the lockout and handle the rate limiting at the proxy level.
+
+Each invalid user code submitted from a client address increases the counter for that address.
+When `devicegrant.userCode.lockout.maxAttempts` invalid user codes have been submitted, the address
+will be locked out for `devicegrant.userCode.lockout.lockoutDuration`. During this time, the user
+code page will show the message `idp.login.usercode.locked`.
+
+Submitting a valid user code does not reset the counter.
+
+The lockout does not prevent attempts coming from multiple different addresses. To make this kind of
+attack harder, use a longer `userCodeLength` and a shorter `deviceCodeLifetime`.
+
+The manager **devicegrant.UserCodeLockoutManager** uses the IdP's
+**shibboleth.StorageBackedAccountLockoutManager** as its parent. The storage context is the bean id.
+
+If you need to check or clear a lockout before it expires, you can use the IdP's lockout
+administration flow. Append the bean id and the client address to the flow path, as in the examples
+below.
+
+The administration flow is denied by default. To allow access, set the lockout properties in
+*conf/admin/admin.properties*. In this example the flow authenticates the administrator with the
+Password login flow, which accepts HTTP basic authentication from non-browser clients:
+
+```properties
+idp.lockout.authenticated = true
+idp.lockout.nonBrowserSupported = true
+idp.lockout.accessPolicy = AccessByAdminUser
+```
+
+Then uncomment the **AccessByAdminUser** policy in *conf/access-control.xml* and set the
+administrator's username in it. The Password login flow has to be enabled in `idp.authn.flows`.
+
+Check whether an address is locked out:
+
+```bash
+curl -u admin https://idp.example.org/idp/profile/admin/lockout/devicegrant.UserCodeLockoutManager/192.0.2.10
+```
+
+Clear the lockout of an address:
+
+```bash
+curl -u admin -X DELETE https://idp.example.org/idp/profile/admin/lockout/devicegrant.UserCodeLockoutManager/192.0.2.10
+```
+
 ### Beans
 
 **File(s):** *conf/global.xml*
@@ -546,7 +625,7 @@ Define these beans to override the defaults.
 
 | Name | Type | Description |
 |---|---|---|
-| **devicegrant.authorize.MappedErrors** | Map&lt;String,ErrorObject&gt; | Errors of the device authorization endpoint by event. Default **shibboleth.oidc.DefaultApiMappedErrors** of the OP. |
+| **devicegrant.authorize.MappedErrors** | Map&lt;String,ErrorObject&gt; | Errors of the device authorization endpoint by event. Default **devicegrant.DefaultAuthorizeMappedErrors**; use it as the parent. |
 | **shibboleth.oidc.token.MappedErrors** | Map&lt;String,ErrorObject&gt; | Of the OP. Errors of the token endpoint by event. Default **devicegrant.DefaultTokenMappedErrors**, the OP defaults and the device grant errors. Define it with parent **devicegrant.DefaultTokenMappedErrors** to keep the device grant errors. |
 | **devicegrant.AllowedScopeStrategy** | Function | Scopes the client may ask at the device authorization and user verification endpoints. Default **shibboleth.oidc.DefaultAllowedScopeStrategy** of the OP, the `scope` of the client metadata. At the token endpoint **shibboleth.oidc.AllowedScopeStrategy** of the OP applies. |
 

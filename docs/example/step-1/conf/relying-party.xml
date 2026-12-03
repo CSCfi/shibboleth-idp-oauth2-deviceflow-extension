@@ -26,6 +26,8 @@
                 <!-- Token endpoint, the device code grant enabled -->
                 <bean parent="OAUTH2.Token"
                     p:grantTypes="authorization_code,refresh_token,urn:ietf:params:oauth:grant-type:device_code" />
+                <!-- UserInfo endpoint for the access tokens of the device grant -->
+                <ref bean="OIDC.UserInfo" />
             </list>
         </property>
     </bean>
